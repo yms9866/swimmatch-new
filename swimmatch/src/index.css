@@ -987,3 +987,66 @@ ul, ol { padding: 0; list-style: none; }
   .ct-book { margin-top: 8px; min-height: 30px; padding: 0 12px; font-size: 12px; }
   .spec + .dir-filters { margin-top: 10px; }
 }
+/* ==========================================================================
+   Dark Mode Theme Overrides
+   ========================================================================== */
+html[data-theme="dark"] {
+  --sand: #041825;
+  --white: #08273B;
+  --deep: #F1F6F9;
+  --deep-2: #0D3852;
+  --slate: #9AB4C2;
+  --teal: #3EE6D4;
+  --coral-ink: #FF8268;
+  --coral-soft: rgba(255, 106, 77, 0.18);
+  --line: rgba(255, 255, 255, 0.12);
+  --ring: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+  --out: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
+}
+
+html[data-theme="dark"] .nav-link.active,
+html[data-theme="dark"] .icon-btn.active,
+html[data-theme="dark"] .profile-pill.active,
+html[data-theme="dark"] .btn-dark,
+html[data-theme="dark"] .menu-btn {
+  background: var(--chlorine);
+  color: #04263A;
+}
+
+html[data-theme="dark"] .dark-head,
+html[data-theme="dark"] .lane-sec,
+html[data-theme="dark"] .book,
+html[data-theme="dark"] .foot,
+html[data-theme="dark"] .sheet {
+  background: #02111B;
+  color: #F1F6F9;
+}
+
+html[data-theme="dark"] .dark-head .title-xl,
+html[data-theme="dark"] .lane-head h2,
+html[data-theme="dark"] .book .sel p,
+html[data-theme="dark"] .foot-title {
+  color: #F1F6F9;
+}
+
+html[data-theme="dark"] .hero {
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .chip-sun,
+html[data-theme="dark"] .ticket .status {
+  color: #04263A;
+}
+
+html[data-theme="dark"] .btn {
+  color: #04263A;
+}
+
+html[data-theme="dark"] .logo-chip {
+  background: #08273B;
+}
+
+html[data-theme="dark"] select option {
+  background: #08273B;
+  color: #F1F6F9;
+}

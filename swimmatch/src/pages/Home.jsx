@@ -4,6 +4,16 @@ import { SaveButton } from "../components/ProviderCard.jsx";
 import { matchingPrice } from "../services/providers.js";
 import { PHOTOS, providerPhoto, maskFor } from "../lib/media.js";
 
+const EMIRATES = [
+  "Dubai",
+  "Abu Dhabi",
+  "Sharjah",
+  "Ajman",
+  "Umm Al Quwain",
+  "Ras Al Khaimah",
+  "Fujairah",
+];
+
 const place = (provider) => [provider.area, provider.city].filter(Boolean).join(" · ");
 const typesLine = (provider) => {
   const types = [...new Set(provider.services.map((service) => service.type))].map((type) => type[0].toUpperCase() + type.slice(1));
@@ -65,9 +75,17 @@ export default function Home() {
         </div>
         <Form className="dock rise r4" action="/search" method="get" role="search">
           <div className="rope" aria-hidden="true" />
-          <label className="dock-field where">
+          <label className="dock-field where" style={{ cursor: "pointer" }}>
             <Icon name="pin" size={22} />
-            <span><span className="m">Where</span><input name="location" placeholder="Al Reem, Jumeirah, Sharjah…" /></span>
+            <span>
+              <span className="m">Emirate</span>
+              <select name="location" defaultValue="">
+                <option value="">All Emirates</option>
+                {EMIRATES.map((emirate) => (
+                  <option key={emirate} value={emirate}>{emirate}</option>
+                ))}
+              </select>
+            </span>
           </label>
           <label className="dock-field level">
             <Icon name="steps" size={22} />

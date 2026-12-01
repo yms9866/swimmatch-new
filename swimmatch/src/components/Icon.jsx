@@ -22,6 +22,8 @@ const paths = {
   ring: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="3.5" /><path d="M12 3.5v5M12 15.5v5M3.5 12h5M15.5 12h5" /></>,
   pair: <><circle cx="8" cy="8" r="3" /><circle cx="16.5" cy="9" r="2.5" /><path d="M2.5 20c.8-3.4 3-5.2 5.5-5.2s4.7 1.8 5.5 5.2M13.5 15.2c.9-.6 1.9-.9 3-.9 2.2 0 4 1.6 4.8 4.7" /></>,
   group: <><circle cx="12" cy="7" r="2.6" /><circle cx="5" cy="9.5" r="2.2" /><circle cx="19" cy="9.5" r="2.2" /><path d="M7.5 20c.6-3 2.3-4.8 4.5-4.8s3.9 1.8 4.5 4.8M1.5 19c.4-2.2 1.7-3.6 3.5-3.6M22.5 19c-.4-2.2-1.7-3.6-3.5-3.6" /></>,
+  sun: <><circle cx="12" cy="12" r="4" /><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" /></>,
+  moon: <path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" />,
 };
 
 export default function Icon({ name, size = 20, stroke = 2, filled = false, className, style }) {

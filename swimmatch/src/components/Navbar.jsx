@@ -2,11 +2,11 @@ import { useEffect, useRef, useState } from "react";
 import { NavLink, Link, useLocation, useNavigate } from "react-router";
 import { useProfile } from "../context/ProfileContext.jsx";
 import { useSavedProviders } from "../context/SavedProvidersContext.jsx";
+import { useTheme } from "../context/ThemeContext.jsx";
 import { getAllInstructors, getBookings, getProviderSummaries, getServices } from "../services/providers.js";
 import Icon from "./Icon.jsx";
 import Logo from "./Logo.jsx";
 
-// Labels follow the approved design; routes are unchanged.
 const links = [
   { to: "/", label: "Home", icon: "home" },
   { to: "/search", label: "Search", icon: "search" },
@@ -15,7 +15,6 @@ const links = [
   { to: "/bookings", label: "Bookings", icon: "calendar" },
 ];
 
-// Counts shown in the mobile menu, fetched once on first open.
 let countsCache = null;
 async function loadCounts() {
   if (countsCache) return countsCache;
@@ -32,7 +31,7 @@ async function loadCounts() {
   return countsCache;
 }
 
-function MenuSheet({ onClose, savedCount, profileLabel }) {
+function MenuSheet({ onClose, savedCount, profileLabel, theme, toggleTheme }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [counts, setCounts] = useState(countsCache);
@@ -46,7 +45,6 @@ function MenuSheet({ onClose, savedCount, profileLabel }) {
     return () => { live = false; };
   }, []);
 
-  // keep keyboard focus inside the open sheet
   const trapFocus = (event) => {
     if (event.key !== "Tab") return;
     const focusable = sheet.current.querySelectorAll("a[href], button, input");
@@ -76,7 +74,7 @@ function MenuSheet({ onClose, savedCount, profileLabel }) {
 
       <form className="sheet-search stagger" role="search" onSubmit={search} style={{ animationDelay: ".25s" }}>
         <Icon name="search" size={20} stroke={2.2} />
-        <input name="location" type="search" placeholder="Area, school or coach" aria-label="Search by area, school or coach" />
+        <input name="location" type="search" placeholder="Emirate, school or coach" aria-label="Search by Emirate, school or coach" />
       </form>
 
       <nav className="sheet-links" aria-label="Primary navigation">
@@ -102,7 +100,11 @@ function MenuSheet({ onClose, savedCount, profileLabel }) {
         <NavLink to="/saved" onClick={onClose} className={({ isActive: on }) => `sheet-tile${on ? " active" : ""}`}>
           <Icon name="heart" size={20} filled style={{ color: "var(--coral)" }} />Saved · {savedCount}
         </NavLink>
-        <NavLink to="/profile" onClick={onClose} className={({ isActive: on }) => `sheet-tile${on ? " active" : ""}`}>
+        <button type="button" onClick={toggleTheme} className="sheet-tile" style={{ border: 0 }}>
+          <Icon name={theme === "dark" ? "sun" : "moon"} size={20} style={{ color: "var(--chlorine)" }} />
+          {theme === "dark" ? "Light mode" : "Dark mode"}
+        </button>
+        <NavLink to="/profile" onClick={onClose} className={({ isActive: on }) => `sheet-tile${on ? " active" : ""}`} style={{ gridColumn: "span 2" }}>
           <Icon name="user" size={20} style={{ color: "var(--chlorine)" }} />{profileLabel}
         </NavLink>
         <Link to="/bookings?create=1" onClick={onClose} className="btn">Book a lesson <Icon name="arrow" size={20} stroke={2.4} /></Link>
@@ -115,6 +117,7 @@ export default function Navbar() {
   const { state: profileState } = useProfile();
   const { profile } = profileState;
   const { savedProviders } = useSavedProviders();
+  const { theme, toggleTheme } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
   const location = useLocation();
@@ -150,7 +153,21 @@ export default function Navbar() {
   const savedLabel = savedProviders.length ? `Saved providers, ${savedProviders.length} saved` : "Saved providers";
 
   return (
-    <header className="nav" onKeyDown={handleKeyDown}>
+    <header
+      className="nav"
+      onKeyDown={handleKeyDown}
+      style={{
+        position: "sticky",
+        top: 0,
+        zIndex: 50,
+        paddingTop: "10px",
+        paddingBottom: "10px",
+        background: theme === "dark" ? "rgba(4, 24, 37, 0.9)" : "rgba(246, 241, 231, 0.92)",
+        backdropFilter: "blur(12px)",
+        WebkitBackdropFilter: "blur(12px)",
+        borderBottom: theme === "dark" ? "1px solid rgba(255, 255, 255, 0.08)" : "1px solid rgba(4, 38, 58, 0.06)",
+      }}
+    >
       <Logo size="lg" />
       <nav className="nav-pill" aria-label="Primary navigation">
         {links.map((link) => (
@@ -162,6 +179,15 @@ export default function Navbar() {
         ))}
       </nav>
       <div className="nav-actions">
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={toggleTheme}
+          aria-label={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+          title={theme === "dark" ? "Switch to light mode" : "Switch to dark mode"}
+        >
+          <Icon name={theme === "dark" ? "sun" : "moon"} size={20} />
+        </button>
         <NavLink to="/saved" aria-label={savedLabel} className={({ isActive }) => `icon-btn${isActive ? " active" : ""}`}>
           <Icon name="heart" size={20} />
           {savedProviders.length > 0 && <span className="count-badge" aria-hidden="true">{savedProviders.length}</span>}
@@ -181,7 +207,15 @@ export default function Navbar() {
           <Icon name="menu" size={18} stroke={2.4} />Menu
         </button>
       </div>
-      {menuOpen && <MenuSheet onClose={closeMenu} savedCount={savedProviders.length} profileLabel={profileLabel} />}
+      {menuOpen && (
+        <MenuSheet
+          onClose={closeMenu}
+          savedCount={savedProviders.length}
+          profileLabel={profileLabel}
+          theme={theme}
+          toggleTheme={toggleTheme}
+        />
+      )}
     </header>
   );
 }

@@ -10,6 +10,15 @@ import { FILTER_FIELDS } from "../routes/loaders.js";
 
 const PAGE = 10;
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const EMIRATES = [
+  "Dubai",
+  "Abu Dhabi",
+  "Sharjah",
+  "Ajman",
+  "Umm Al Quwain",
+  "Ras Al Khaimah",
+  "Fujairah",
+];
 
 function readFilters(params, profile = {}) {
   return {
@@ -129,14 +138,19 @@ export default function Search() {
         <img className="corner" src={PHOTOS.aerial.src} alt="" />
         <div className="in">
           <h1 className="d title-xl rise"><span className="chl">{providers.length}</span> places<br />to swim.</h1>
-          <p className="m sub">Across Dubai, Abu Dhabi &amp; Sharjah · sorted by {sort === "price" ? "price" : sort === "distance" ? "closest distance" : "rating"}</p>
+          <p className="m sub">Across the UAE · sorted by {sort === "price" ? "price" : sort === "distance" ? "closest distance" : "rating"}</p>
 
           <div className="filter-lane" role="search" aria-label="Search filters">
             <div className="fl-row">
               <label className="fl-box grow">
-                <Icon name="search" size={22} stroke={2.2} />
-                <input name="location" value={filters.location} onChange={changeFilter} placeholder="Area, school or coach" aria-label="Location or provider" />
-                <span className="m hide-sm" aria-hidden="true">Location or provider</span>
+                <Icon name="pin" size={22} stroke={2.2} />
+                <select name="location" value={filters.location} onChange={changeFilter} aria-label="Emirate">
+                  <option value="">All Emirates</option>
+                  {EMIRATES.map((emirate) => (
+                    <option key={emirate} value={emirate}>{emirate}</option>
+                  ))}
+                </select>
+                <span className="m hide-sm" aria-hidden="true">Emirate</span>
               </label>
               <label className="fl-box fix">
                 <Icon name="calendar" size={20} />
@@ -174,11 +188,11 @@ export default function Search() {
 
     <section className="wrap results" aria-live="polite">
       <div className="results-bar">
-        <p><b>{results.length} {results.length === 1 ? "match" : "matches"}</b>{summary ? ` for ${summary}` : ""}{filters.location ? ` in “${filters.location}”` : ""}</p>
+        <p><b>{results.length} {results.length === 1 ? "match" : "matches"}</b>{summary ? ` for ${summary}` : ""}{filters.location ? ` in ${filters.location}` : ""}</p>
         <div className="results-tools">
           <label className="mini-search">
             <Icon name="search" size={18} />
-            <input id="provider-search" type="search" value={query} onChange={(event) => updateParam("q", event.target.value)} placeholder="Search lessons or schools" aria-label="Search providers or lessons" />
+            <input id="provider-search" type="search" value={query} onChange={(event) => updateParam("q", event.target.value)} placeholder="Search area, lessons or schools" aria-label="Search providers or lessons" />
           </label>
           <Segmented
             label="Sort"
@@ -195,10 +209,16 @@ export default function Search() {
         </div>
       </div>
       <div className="rope ink" aria-hidden="true" />
-      {results.length === 0 && <p className="empty-note">{hasFilters ? "No providers match your search. Try another name, lesson, location, or filter." : "No providers are available right now."}</p>}
+      {results.length === 0 && <p className="empty-note">{hasFilters ? "No providers match your search. Try another Emirate, lesson, or filter." : "No providers are available right now."}</p>}
       {results.slice(0, visible).map((provider, index) => (
         <div key={provider.id}>
-          <ProviderCard provider={provider} price={matchingPrice(provider, filters)} index={index} topRated={sort === "best" && index === 0 && provider.rating === topRating} />
+          <ProviderCard
+            provider={provider}
+            price={matchingPrice(provider, filters)}
+            index={index}
+            topRated={sort === "best" && index === 0 && provider.rating === topRating}
+            gender={filters.gender}
+          />
           <div className="rope ink" aria-hidden="true" />
         </div>
       ))}

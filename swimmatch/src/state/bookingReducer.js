@@ -12,17 +12,21 @@ export function sanitizeBooking(booking) {
     !BOOKING_STATUSES.includes(booking.status)) return null;
 
   // Persist only the booking summary; contact fields and free-text notes are excluded.
-  return {
-    id: booking.id,
-    provider_id: booking.provider_id,
-    provider_name: booking.provider_name,
-    service_name: booking.service_name,
-    instructor_name: typeof booking.instructor_name === "string" ? booking.instructor_name : "",
-    date: booking.date,
-    time: booking.time,
-    place: booking.place,
-    status: booking.status,
-  };
+return {
+  id: booking.id,
+  provider_id: booking.provider_id,
+  provider_name: booking.provider_name,
+  service_name: booking.service_name,
+  instructor_name: typeof booking.instructor_name === "string" ? booking.instructor_name : "",
+  price: typeof booking.price === "number" ? booking.price : null,
+  swimmer_name: typeof booking.swimmer_name === "string" ? booking.swimmer_name : "",
+  email: typeof booking.email === "string" ? booking.email : "",
+  notes: typeof booking.notes === "string" ? booking.notes : "",
+  date: booking.date,
+  time: booking.time,
+  place: booking.place,
+  status: booking.status,
+};
 }
 
 export function initializeBookings(fallback) {

@@ -1,4 +1,3 @@
-import { Link } from "react-router";
 import Icon from "./Icon.jsx";
 
 function parts(date) {
@@ -12,8 +11,33 @@ function parts(date) {
   };
 }
 
+const titleBtnStyle = {
+  appearance: "none",
+  WebkitAppearance: "none",
+  border: "none",
+  outline: "none",
+  background: "none",
+  padding: 0,
+  margin: 0,
+  font: "inherit",
+  color: "inherit",
+  textAlign: "left",
+  cursor: "pointer",
+  display: "inline",
+};
+
 /** Ticket-style booking: tear-off date stub, perforation, details. */
-export default function BookingCard({ provider_id, provider_name, service_name, instructor_name, date, time, place, status, area }) {
+export default function BookingCard({
+  provider_name,
+  service_name,
+  instructor_name,
+  date,
+  time,
+  place,
+  status,
+  area,
+  onSelect,
+}) {
   const state = String(status).toLowerCase();
   const tone = state === "confirmed" ? "confirmed" : state === "completed" || state === "cancelled" ? "done" : "pending";
   const when = parts(date);
@@ -23,9 +47,25 @@ export default function BookingCard({ provider_id, provider_name, service_name, 
   if (tone === "done") {
     return (
       <article className="ticket done">
-        <div className="stub">{when ? <><span className="d">{when.day}</span><span className="m">{when.weekday} · {when.month}</span></> : <span className="m">{date}</span>}</div>
+        <div className="stub">
+          {when ? (
+            <>
+              <span className="d">{when.day}</span>
+              <span className="m">{when.weekday} · {when.month}</span>
+            </>
+          ) : (
+            <span className="m">{date}</span>
+          )}
+        </div>
         <div className="main">
-          <div><h2><Link to={`/providers/${provider_id}`} className="stretch">{provider_name}</Link></h2><p className="m">{[service_name, instructor_name ? `Coach ${instructor_name}` : "", time, place].filter(Boolean).join(" · ")}</p></div>
+          <div>
+            <h2>
+              <button type="button" className="stretch" style={titleBtnStyle} onClick={onSelect}>
+                {provider_name}
+              </button>
+            </h2>
+            <p className="m">{[service_name, instructor_name ? `Coach ${instructor_name}` : "", time, place].filter(Boolean).join(" · ")}</p>
+          </div>
           <span className="m status">{label}</span>
         </div>
       </article>
@@ -42,10 +82,20 @@ export default function BookingCard({ provider_id, provider_name, service_name, 
       <div className="perf" aria-hidden="true" />
       <div className="main">
         <div className="top">
-          <div><h2 className="d"><Link to={`/providers/${provider_id}`} className="stretch">{provider_name}</Link></h2><p>{service_name}</p></div>
+          <div>
+            <h2 className="d">
+              <button type="button" className="stretch" style={titleBtnStyle} onClick={onSelect}>
+                {provider_name}
+              </button>
+            </h2>
+            <p>{service_name}</p>
+          </div>
           <span className="m status">{tone === "confirmed" ? "✓ " : "◔ "}{label}</span>
         </div>
-        <div className="foot-row"><span className="m">{placeLine}</span><span className="go-l" aria-hidden="true">View details <Icon name="arrow" size={18} stroke={2.4} /></span></div>
+        <div className="foot-row">
+          <span className="m">{placeLine}</span>
+          <span className="go-l" aria-hidden="true">View details <Icon name="arrow" size={18} stroke={2.4} /></span>
+        </div>
       </div>
     </article>
   );
