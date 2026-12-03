@@ -1,233 +1,565 @@
-import { useState } from "react";
-import { Link, useLoaderData, useNavigate, useSearchParams } from "react-router";
+import { useEffect, useState } from "react";
+import { Link, useLoaderData, useSearchParams } from "react-router";
+import BookingForm from "../components/BookingForm.jsx";
 import Icon from "../components/Icon.jsx";
-import { useSavedProviders } from "../context/SavedProvidersContext.jsx";
+import { SaveButton } from "../components/ProviderCard.jsx";
 import { resolveCoachGender } from "../services/providers.js";
+import { useAuth } from "../context/AuthContext.jsx";
 import { initials, stars } from "../utils.js";
 import { PHOTOS, providerGallery } from "../lib/media.js";
 
-const tabs = ["Services", "Schedule", "Instructors", "Reviews", "Map"];
-const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const deckStyles = ["deck-photo", "deck-teal", "deck-white"];
-const avatarShapes = [{ borderRadius: "42px 42px 16px 16px", background: "var(--chlorine)" }, { borderRadius: "50%", background: "var(--sun)" }];
+const COACH_PHOTOS = [
+  PHOTOS.teach,
+  PHOTOS.peace,
+  PHOTOS.orangeCap,
+  PHOTOS.goggles,
+  PHOTOS.heroFly,
+  PHOTOS.trio,
+  PHOTOS.girlSwim,
+];
 
-/** Next calendar date (YYYY-MM-DD) that falls on the given weekday, from today. */
-function nextDateFor(dayName) {
-  const target = DAYS.indexOf(dayName);
-  if (target < 0) return "";
-  const date = new Date();
-  date.setDate(date.getDate() + ((target - date.getDay() + 7) % 7));
-  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+function coachPhoto(instructor, index) {
+  const n = Number(instructor.id);
+  const pick = Number.isFinite(n) ? n : index;
+  return COACH_PHOTOS[Math.abs(pick) % COACH_PHOTOS.length];
 }
 
-function slotLabel(slot) {
-  const [, month, day] = slot.date.split("-").map(Number);
-  const short = new Date(2000, month - 1, day).toLocaleString("en-GB", { month: "short" });
-  return `${slot.day.slice(0, 3)} ${day} ${short} · ${slot.time}`;
+function normalizeSlotTimes(slot) {
+  const raw = slot?.slots || slot?.times || slot?.hours || [];
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((item) => (typeof item === "string" ? item : item?.time || item?.label || ""))
+    .filter(Boolean);
 }
 
-const cap = (text) => text.charAt(0).toUpperCase() + text.slice(1);
+function BookingRequestModal({ open, onClose, provider, prefill }) {
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") onClose();
+    };
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open, onClose]);
 
-export default function ProviderDetails() {
-  const [tab, setTab] = useState("Services");
-  const provider = useLoaderData();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-
-  const location = provider.location || {};
-  const services = provider.services || [];
-  const availability = provider.availability || [];
-  const genderFilter = (searchParams.get("gender") || "").toLowerCase();
-  const instructors = (provider.instructors || []).filter(
-    (inst) => !genderFilter || resolveCoachGender(inst) === genderFilter
-  );
-  const reviews = provider.reviews || [];
-  const hasMap = Number.isFinite(location.latitude) && Number.isFinite(location.longitude);
-  const delta = 0.01;
-  const mapSrc = hasMap ? `https://www.openstreetmap.org/export/embed.html?bbox=${location.longitude - delta},${location.latitude - delta},${location.longitude + delta},${location.latitude + delta}&layer=mapnik&marker=${location.latitude},${location.longitude}` : "";
-  const gallery = providerGallery(provider);
-  const lessonTypes = [...new Set(services.map((service) => service.type))];
-  const where = [location.area, location.city].filter(Boolean).join(" · ");
-
-  const [serviceId, setServiceId] = useState(services[0]?.id ?? null);
-  const service = services.find((item) => item.id === serviceId) || services[0];
-  const [instructorId, setInstructorId] = useState(instructors[0]?.id ?? "");
-  const selectedInstructor = instructors.find((item) => String(item.id) === String(instructorId)) || instructors[0];
-  const slots = availability
-    .slice()
-    .sort((a, b) => nextDateFor(a.day).localeCompare(nextDateFor(b.day)))
-    .flatMap((day) => day.times.map((time) => ({ key: `${day.id}-${time}`, day: day.day, time, date: nextDateFor(day.day) })));
-  const [slotKey, setSlotKey] = useState(slots[0]?.key || "");
-  const slot = slots.find((item) => item.key === slotKey);
-  const [place, setPlace] = useState("facility");
-
-  // Hands the choice to the existing booking request form on /bookings.
-  const requestBooking = () => {
-    const params = new URLSearchParams({ create: "1", provider_id: String(provider.id), place });
-    if (service) params.set("service_id", String(service.id));
-    if (selectedInstructor) params.set("instructor_id", String(selectedInstructor.id));
-    if (slot) { params.set("date", slot.date); params.set("time", slot.time); }
-    navigate(`/bookings?${params}`);
-  };
-
-  const scrollToBooking = () => document.getElementById("book-panel")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!open) return null;
 
   return (
-    <>
-      <section className="wrap">
-        <Link to="/search" className="m back-link"><Icon name="back" size={16} stroke={2.4} />Back to results</Link>
-        <div className="collage">
-          <div><img className="kb" src={gallery[0].src} alt={`${provider.name}`} style={{ objectPosition: gallery[0].pos }} /><span className="m">{gallery.length} photos</span></div>
-          <div><img src={gallery[1].src} alt="" style={{ objectPosition: gallery[1].pos }} /></div>
-          <div><img src={gallery[2].src} alt="" style={{ objectPosition: gallery[2].pos }} /></div>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="req-modal-title"
+      onClick={onClose}
+      style={{
+        position: "fixed",
+        inset: 0,
+        zIndex: 999,
+        background: "rgba(4, 38, 58, 0.68)",
+        backdropFilter: "blur(6px)",
+        display: "flex",
+        alignItems: "flex-start",
+        justifyContent: "center",
+        padding: "32px 16px",
+        overflowY: "auto",
+      }}
+    >
+      <div
+        onClick={(event) => event.stopPropagation()}
+        style={{
+          width: "min(660px, 100%)",
+          margin: "auto 0",
+          borderRadius: "32px",
+          overflow: "hidden",
+          background: "#FFFFFF",
+          color: "var(--deep)",
+          border: "2px solid rgba(4, 38, 58, 0.14)",
+          boxShadow: "0 28px 70px rgba(4, 38, 58, 0.35)",
+        }}
+      >
+        <div
+          style={{
+            background: "#04263A",
+            color: "#FFFFFF",
+            padding: "22px 28px",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            gap: "16px",
+          }}
+        >
+          <div>
+            <p
+              className="m"
+              style={{
+                fontSize: "11px",
+                color: "var(--chlorine)",
+                fontWeight: 700,
+                letterSpacing: "0.08em",
+                textTransform: "uppercase",
+              }}
+            >
+              Request a lesson
+            </p>
+            <h2
+              className="d"
+              id="req-modal-title"
+              style={{
+                marginTop: "4px",
+                fontSize: "clamp(22px, 3vw, 28px)",
+                lineHeight: 1.1,
+              }}
+            >
+              {provider.name}
+            </h2>
+          </div>
+
+          <button
+            type="button"
+            aria-label="Close booking form"
+            onClick={onClose}
+            style={{
+              flex: "none",
+              width: "40px",
+              height: "40px",
+              borderRadius: "50%",
+              border: "1.5px solid rgba(255, 255, 255, 0.28)",
+              background: "rgba(255, 255, 255, 0.1)",
+              color: "#FFFFFF",
+              display: "grid",
+              placeItems: "center",
+              cursor: "pointer",
+            }}
+          >
+            <Icon name="close" size={18} stroke={2.4} />
+          </button>
+        </div>
+
+        <div className="rope" aria-hidden="true" />
+
+        <div
+          className="form-panel"
+          style={{
+            margin: 0,
+            borderRadius: 0,
+            border: "none",
+            boxShadow: "none",
+            padding: "24px 28px 28px",
+          }}
+        >
+          <BookingForm
+            key={JSON.stringify(prefill)}
+            providers={[provider]}
+            prefill={prefill}
+          />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function ProviderDetails() {
+  const rawProvider = useLoaderData();
+  const { user, platform } = useAuth();
+  const [params] = useSearchParams();
+  const genderFilter = (params.get("gender") || "").toLowerCase();
+
+  const pid = String(rawProvider.id);
+  const override = platform?.providerProfiles?.[pid] || {};
+  const provider = {
+    ...rawProvider,
+    name: override.name || rawProvider.name,
+    city: override.city || rawProvider.city,
+    area: override.area || rawProvider.area,
+    description: override.description || rawProvider.description,
+    home_visit: override.home_visit ?? rawProvider.home_visit,
+    services: [...(rawProvider.services || []), ...(platform?.customServices?.[pid] || [])],
+  };
+
+  const [tab, setTab] = useState("services");
+  const [selectedServiceId, setSelectedServiceId] = useState(provider.services?.[0]?.id ?? null);
+  const [bookingModalOpen, setBookingModalOpen] = useState(false);
+  const [modalPrefill, setModalPrefill] = useState(null);
+
+  const isCustomer = !user || user.role === "customer";
+  const isOwnAcademy = user?.role === "provider" && String(user.providerId) === pid;
+  const isAdmin = user?.role === "admin";
+  const status = platform?.providerStatuses?.[pid] || "approved";
+
+  // Show suspended state to customers if an admin suspended this academy
+  if (status === "suspended" && isCustomer) {
+    return (
+      <section className="wrap" style={{ paddingTop: "36px", paddingBottom: "96px" }}>
+        <Link to="/bookings" className="back-link">
+          <Icon name="back" size={16} stroke={2.4} /> Back to bookings
+        </Link>
+
+        <div
+          style={{
+            marginTop: "24px",
+            background: "var(--white)",
+            borderRadius: "32px",
+            padding: "44px 36px",
+            boxShadow: "var(--ring)",
+            maxWidth: "680px",
+          }}
+        >
+          <span
+            className="chip chip-sm"
+            style={{
+              background: "var(--coral)",
+              color: "#04263A",
+              fontWeight: 800,
+              textTransform: "uppercase",
+              marginBottom: "16px",
+            }}
+          >
+            ⚠ Academy Suspended
+          </span>
+          <h1 className="d" style={{ fontSize: "clamp(32px, 4vw, 44px)", lineHeight: 1.08 }}>
+            {provider.name} is currently suspended.
+          </h1>
+          <p className="prov-desc" style={{ marginTop: "14px" }}>
+            This swimming academy has been suspended by SwimMatch moderation and is temporarily unavailable for viewing details or booking new sessions.
+          </p>
+          <div style={{ marginTop: "28px", display: "flex", gap: "12px", flexWrap: "wrap" }}>
+            <Link to="/search" className="btn">
+              Browse active academies <Icon name="arrow" size={20} stroke={2.4} />
+            </Link>
+            <Link to="/bookings" className="btn btn-dark">
+              Back to your bookings
+            </Link>
+          </div>
         </div>
       </section>
+    );
+  }
 
-      <section className="wrap prov">
-        <div className="prov-main">
-          <p className="m">{where}</p>
-          <h1 className="d prov-title rise">{provider.name}</h1>
-          <div className="prov-chips">
-            <span className="chip chip-sun" aria-label={`Rated ${provider.rating} out of 5`}><span aria-hidden="true">★</span> {provider.rating}{provider.reviews_count > 0 ? ` · ${provider.reviews_count} ${provider.reviews_count === 1 ? "review" : "reviews"}` : ""}</span>
-            {lessonTypes.map((type) => <span className="chip" key={type}>{type}</span>)}
-            {provider.home_visit && <span className="chip chip-dark raw">Home visits available</span>}
+  const gallery = providerGallery(provider);
+  const area = [provider.area, provider.city].filter(Boolean).join(" · ");
+  const hasGenderBadge = genderFilter === "female" || genderFilter === "male";
+  const selectedService = provider.services.find((s) => s.id === selectedServiceId) || provider.services[0];
+
+  const weeklySchedule =
+    Array.isArray(provider.availability) && provider.availability.length > 0
+      ? provider.availability
+      : [
+          { day: "Saturday", slots: ["08:00", "10:00", "16:00"] },
+          { day: "Sunday", slots: ["09:00", "11:00", "17:00"] },
+          { day: "Monday", slots: ["07:00", "16:00", "18:00"] },
+          { day: "Wednesday", slots: ["07:00", "16:00", "18:00"] },
+          { day: "Friday", slots: ["09:00", "15:00"] },
+        ];
+
+  const addressLabel =
+    provider.location?.address || `${provider.area}, ${provider.city}, United Arab Emirates`;
+  const mapQuery = encodeURIComponent(
+    provider.location?.lat && provider.location?.lng
+      ? `${provider.location.lat},${provider.location.lng}`
+      : `${provider.name}, ${addressLabel}`
+  );
+
+  const openBookingModal = (extra = {}) => {
+    setModalPrefill({
+      provider_id: String(provider.id),
+      service_id: selectedService ? String(selectedService.id) : null,
+      ...extra,
+    });
+    setBookingModalOpen(true);
+  };
+
+  return <>
+    <section className="wrap">
+      <Link to="/search" className="back-link"><Icon name="back" size={16} stroke={2.4} /> Back to directory</Link>
+      <div className="collage">
+        {gallery.map((photo, idx) => (
+          <div key={photo.src + idx}>
+            <img src={photo.src} alt={photo.alt} style={{ objectPosition: photo.pos }} />
+            {idx === 0 && <span className="m">{area}</span>}
           </div>
-          {provider.description && <p className="prov-desc">{provider.description}</p>}
+        ))}
+      </div>
+    </section>
 
-          <div className="ptabs" role="tablist" aria-label="Provider information">
-            {tabs.map((item) => {
-              const count = item === "Instructors" ? instructors.length : item === "Reviews" ? reviews.length : 0;
+    <section className="wrap prov">
+      <div className="prov-main">
+        <p className="m">{area}</p>
+        <h1 className="d prov-title">{provider.name}</h1>
+
+        <div className="prov-chips">
+          <span className="chip chip-sun" style={{ color: "#04263A" }}>
+            <span aria-hidden="true">{stars(provider.rating)}</span> {provider.rating} ({provider.reviews_count})
+          </span>
+          {provider.home_visit && <span className="chip chip-dark">Home visits</span>}
+          {isAdmin && (
+            <span className={status === "suspended" ? "chip chip-coral" : "chip chip-sun"}>
+              {status}
+            </span>
+          )}
+          {provider.location?.address && <span className="chip raw">{provider.location.address}</span>}
+        </div>
+
+        {provider.description && <p className="prov-desc">{provider.description}</p>}
+        {override.qualifications && <p className="m" style={{ marginTop: "14px" }}>{override.qualifications}</p>}
+
+        <div className="ptabs" role="tablist" aria-label="Academy details">
+          {[
+            ["services", `Services (${provider.services.length})`],
+            ["hours", "Weekly hours"],
+            ["location", "Location"],
+          ].map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              className="ptab"
+              aria-selected={tab === key}
+              onClick={() => setTab(key)}
+            >
+              {label}
+              <span className="rope" aria-hidden="true" />
+            </button>
+          ))}
+        </div>
+
+        <div className="tabpanel">
+          {tab === "services" && (
+            provider.services.length ? (
+              provider.services.map((service) => {
+                const active = selectedService?.id === service.id;
+                return (
+                  <label className={`svc${active ? " on" : ""}`} key={service.id}>
+                    {isCustomer && (
+                      <input
+                        type="radio"
+                        name="service"
+                        checked={active}
+                        onChange={() => setSelectedServiceId(service.id)}
+                      />
+                    )}
+                    <span className="nm">
+                      <b>{service.name}</b>
+                      <span className="m">{service.level} · {service.type} · {service.duration_minutes} min</span>
+                    </span>
+                    <span className="leader" aria-hidden="true" />
+                    <span className="pr">
+                      <span className="m">AED</span>
+                      <span className="d">{service.price}</span>
+                    </span>
+                  </label>
+                );
+              })
+            ) : <p className="empty-tab">No services listed yet.</p>
+          )}
+
+          {tab === "hours" && (
+            weeklySchedule.map((slot, idx) => {
+              const times = normalizeSlotTimes(slot);
               return (
-                <button key={item} type="button" role="tab" id={`tab-${item}`} aria-controls="provider-tabpanel" aria-selected={tab === item} className="ptab" onClick={() => setTab(item)}>
-                  {item}{count > 0 && <> <span className="m">{count}</span></>}
-                  <span className="rope" aria-hidden="true" />
-                </button>
+                <div key={slot.day || idx}>
+                  {idx > 0 && <div className="rope ink" aria-hidden="true" />}
+                  <div
+                    className="trow"
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      flexWrap: "wrap",
+                      gap: "12px",
+                      padding: "14px 0",
+                    }}
+                  >
+                    <b>{slot.day}</b>
+                    <div
+                      className="slots"
+                      style={{
+                        display: "flex",
+                        flexWrap: "wrap",
+                        gap: "8px",
+                      }}
+                    >
+                      {times.length > 0 ? (
+                        times.map((time) =>
+                          isCustomer ? (
+                            <button
+                              key={time}
+                              type="button"
+                              onClick={() => openBookingModal({ time })}
+                              className="m"
+                              style={{
+                                cursor: "pointer",
+                                padding: "7px 14px",
+                                borderRadius: "999px",
+                                border: "1.5px solid rgba(4, 38, 58, 0.16)",
+                                background: "var(--white)",
+                                color: "var(--deep)",
+                                fontSize: "12px",
+                                fontWeight: 700,
+                              }}
+                            >
+                              {time}
+                            </button>
+                          ) : (
+                            <span
+                              key={time}
+                              className="m"
+                              style={{
+                                padding: "7px 14px",
+                                borderRadius: "999px",
+                                background: "var(--white)",
+                                color: "var(--deep)",
+                                fontSize: "12px",
+                                fontWeight: 700,
+                              }}
+                            >
+                              {time}
+                            </span>
+                          )
+                        )
+                      ) : (
+                        <span className="m" style={{ color: "var(--slate)", fontSize: "12px" }}>
+                          By appointment
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
+
+          {tab === "location" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+              <p className="prov-desc">{addressLabel}</p>
+              {provider.home_visit && (
+                <p className="m" style={{ color: "var(--teal)", fontWeight: 700 }}>
+                  ✓ Coaches also travel to private residential pools
+                </p>
+              )}
+              <div
+                style={{
+                  borderRadius: "24px",
+                  overflow: "hidden",
+                  border: "2px solid rgba(4, 38, 58, 0.12)",
+                  background: "var(--white)",
+                  height: "280px",
+                }}
+              >
+                <iframe
+                  title={`Map showing ${provider.name}`}
+                  src={`https://maps.google.com/maps?q=${mapQuery}&t=&z=14&ie=UTF8&iwloc=&output=embed`}
+                  width="100%"
+                  height="100%"
+                  style={{ border: 0, display: "block" }}
+                  loading="lazy"
+                  referrerPolicy="no-referrer-when-downgrade"
+                />
+              </div>
+              <div>
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="link-line"
+                >
+                  Open in Google Maps <Icon name="diag" size={16} stroke={2.4} />
+                </a>
+              </div>
+            </div>
+          )}
+        </div>
+
+        {provider.instructors?.length > 0 && <>
+          <h2 className="d deck-title">Instructors.</h2>
+          <div className="deck">
+            {provider.instructors.map((instructor, index) => {
+              const coachGender = resolveCoachGender(instructor);
+              const matchesRequestedGender = hasGenderBadge && coachGender === genderFilter;
+              const tone = index === 0 ? "deck-photo" : index % 2 === 1 ? "deck-teal" : "deck-white";
+              const cPhoto = coachPhoto(instructor, index);
+              return (
+                <article className={tone} key={instructor.id}>
+                  {index === 0 ? (
+                    <img
+                      src={cPhoto.src}
+                      alt={cPhoto.alt}
+                      style={{ objectPosition: cPhoto.pos }}
+                    />
+                  ) : (
+                    <div className="av mask-soft"><span className="d">{initials(instructor.name)}</span></div>
+                  )}
+                  <div>
+                    <div className="d yrs">{instructor.experience_years || 5}<small>yrs</small></div>
+                    <h3>{instructor.name}</h3>
+                    <p className="m">
+                      {matchesRequestedGender ? `${coachGender} instructor` : coachGender}
+                      {instructor.specialties?.length ? ` · ${instructor.specialties.slice(0, 2).join(", ")}` : ""}
+                    </p>
+                  </div>
+                </article>
               );
             })}
           </div>
-          <div className="tabpanel" id="provider-tabpanel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
-            {tab === "Services" && (services.length ? <div role="radiogroup" aria-label="Choose a lesson">
-              {services.map((item) => (
-                <label key={item.id} className={`svc${service?.id === item.id ? " on" : ""}`}>
-                  <input type="radio" name="service" checked={service?.id === item.id} onChange={() => setServiceId(item.id)} />
-                  <span className="nm"><b>{item.name}</b><span className="m">{cap(item.level)} · {cap(item.type)} · {item.duration_minutes} min</span></span>
-                  <span className="leader" aria-hidden="true" />
-                  <span className="pr"><span className="m">{item.currency || "AED"} </span><span className="d">{item.price}</span></span>
-                </label>
-              ))}
-            </div> : <p className="empty-tab">No services listed yet.</p>)}
-            {tab === "Schedule" && (availability.length ? <div>
-              {availability.map((day, index) => <div key={day.id}>
-                {index > 0 && <div className="rope ink" aria-hidden="true" />}
-                <div className="trow"><b>{day.day}</b><span className="slots">{day.times.map((time) => <span key={time}>{time}</span>)}</span></div>
-              </div>)}
-            </div> : <p className="empty-tab">No schedule listed yet.</p>)}
-            {tab === "Instructors" && (instructors.length ? <div>
-              {instructors.map((instructor, index) => <div key={instructor.id}>
-                {index > 0 && <div className="rope ink" aria-hidden="true" />}
-                <div className="trow"><span><b>{instructor.name}</b><br /><span className="muted">{instructor.specialties.map(cap).join(", ")}</span></span><span className="m">{instructor.experience_years} years experience</span></div>
-              </div>)}
-            </div> : <p className="empty-tab">No instructors listed yet.</p>)}
-            {tab === "Reviews" && (reviews.length ? <div>
-              {reviews.map((review, index) => <div key={review.id}>
-                {index > 0 && <div className="rope ink" aria-hidden="true" />}
-                <div className="trow"><span>{review.text}</span><span className="m">{review.author} · {review.rating}/5</span></div>
-              </div>)}
-            </div> : <p className="empty-tab">No reviews listed yet.</p>)}
-            {tab === "Map" && (hasMap ? <iframe className="map-frame" title={`Map of ${provider.name}`} src={mapSrc} loading="lazy" /> : <p className="empty-tab">Map location unavailable.</p>)}
-          </div>
+        </>}
+      </div>
 
-          {instructors.length > 0 && <>
-            <h2 className="d deck-title">On deck here.</h2>
-            <div className="deck">
-              {instructors.slice(0, 3).map((instructor, index) => {
-                const style = deckStyles[index % deckStyles.length];
-                return (
-                  <article key={instructor.id} className={style}>
-                    {style === "deck-photo"
-                      ? <img src={PHOTOS.peace.src} alt="" loading="lazy" />
-                      : <span className="av" style={avatarShapes[index % 2]}><span className="d" style={{ color: "var(--deep)" }}>{initials(instructor.name)}</span></span>}
-                    <div>
-                      <span className="d yrs">{instructor.experience_years}<small> yrs</small></span>
-                      <h3>{instructor.name}</h3>
-                      <p className="m">{instructor.specialties.slice(0, 2).join(" · ")}</p>
-                    </div>
-                  </article>
-                );
-              })}
+      <aside className="book">
+        <div className="rope" aria-hidden="true" />
+        <p className="m k">{isCustomer ? "Selected lesson" : "Academy summary"}</p>
+        {selectedService && (
+          <div className="sel">
+            <div>
+              <p>{selectedService.name}</p>
+              <span className="m">{selectedService.level} · {selectedService.duration_minutes} min</span>
             </div>
-          </>}
-
-          {reviews[0] && (
-            <figure className="review">
-              <span className="d q" aria-hidden="true">”</span>
-              <blockquote>{reviews[0].text}</blockquote>
-              <figcaption className="m">{stars(reviews[0].rating)} · {reviews[0].author}</figcaption>
-            </figure>
-          )}
-        </div>
-
-        <aside className="book" id="book-panel" aria-label="Request a booking">
-          <div className="rope" aria-hidden="true" />
-          <p className="m k">Request a booking</p>
-          {service && <div className="sel">
-            <div><p>{service.name}</p><p className="m">{cap(service.type)} · {service.duration_minutes} min</p></div>
-            <div className="pr"><span className="m">{service.currency || "AED"}</span><span className="d">{service.price}</span></div>
-          </div>}
-          {instructors.length > 0 && (
-            <label className="dk-field">
-              <span className="m">Instructor</span>
-              <select value={selectedInstructor?.id ?? ""} onChange={(event) => setInstructorId(event.target.value)}>
-                {instructors.map((inst) => (
-                  <option key={inst.id} value={inst.id}>
-                    {inst.name} ({inst.experience_years} yrs)
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
-          {slots.length > 0 && (
-            <label className="dk-field">
-              <span className="m">Date &amp; time</span>
-              <select value={slotKey} onChange={(event) => setSlotKey(event.target.value)}>
-                {slots.map((item) => <option key={item.key} value={item.key}>{slotLabel(item)}</option>)}
-              </select>
-            </label>
-          )}
-          <div className="dk-seg" role="group" aria-label="Lesson location">
-            <button type="button" aria-pressed={place === "facility"} onClick={() => setPlace("facility")}>Facility</button>
-            <button type="button" aria-pressed={place === "home"} disabled={!provider.home_visit} title={provider.home_visit ? undefined : "This provider doesn’t offer home visits"} onClick={() => setPlace("home")}>Home visit</button>
+            <div className="pr">
+              <span className="m">AED</span>
+              <span className="d">{selectedService.price}</span>
+            </div>
           </div>
-          <button type="button" className="btn" onClick={requestBooking}>Request booking <Icon name="arrow" size={20} stroke={2.4} /></button>
-          <SaveToggle provider={provider} />
-          <div className="contact">
-            {provider.phone && <a href={`tel:${provider.phone}`}><Icon name="phone" size={20} />{provider.phone}</a>}
-            {provider.email && <a href={`mailto:${provider.email}`}><Icon name="mail" size={20} />{provider.email}</a>}
-          </div>
-          <button type="button" className="mini-map" onClick={() => { setTab("Map"); document.getElementById("provider-tabpanel")?.scrollIntoView({ behavior: "smooth", block: "center" }); }} aria-label="Show map">
-            <span className="road h" /><span className="road v" />
-            <span className="pinx" /><span className="pinx ping" />
-            {location.area && <span className="m">{location.area}</span>}
-          </button>
-        </aside>
-      </section>
+        )}
 
-      {service && (
-        <div className="book-bar">
-          <span className="t"><span className="m">{service.name}</span><b>AED {service.price}</b></span>
-          <button type="button" className="btn" onClick={scrollToBooking}>Book <Icon name="arrow" size={18} stroke={2.4} /></button>
+        {isCustomer && (
+          <>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => openBookingModal()}
+            >
+              Request booking <Icon name="arrow" size={20} stroke={2.4} />
+            </button>
+            <SaveButton provider={provider} className="btn btn-ghost btn-wide" />
+          </>
+        )}
+
+        {isOwnAcademy && (
+          <Link className="btn" to="/provider-dashboard">
+            Manage Slots &amp; Services <Icon name="arrow" size={20} stroke={2.4} />
+          </Link>
+        )}
+
+        {isAdmin && (
+          <Link className="btn" to="/admin">
+            Moderate Listing <Icon name="arrow" size={20} stroke={2.4} />
+          </Link>
+        )}
+
+        <div className="contact">
+          {provider.phone && <a href={`tel:${provider.phone}`}><Icon name="phone" size={18} /> {provider.phone}</a>}
+          {provider.email && <a href={`mailto:${provider.email}`}><Icon name="mail" size={18} /> {provider.email}</a>}
+          <span><Icon name="pin" size={18} /> {area}</span>
         </div>
-      )}
-    </>
-  );
-}
+      </aside>
+    </section>
 
-function SaveToggle({ provider }) {
-  const { savedProviders, dispatch } = useSavedProviders();
-  const isSaved = savedProviders.includes(provider.id);
-  return (
-    <button type="button" className="btn btn-ghost btn-wide" aria-pressed={isSaved} onClick={() => dispatch({ type: "provider/toggled", id: provider.id })}>
-      <Icon name="heart" size={18} filled={isSaved} />{isSaved ? "Saved" : "Save provider"}
-    </button>
-  );
+    <BookingRequestModal
+      open={bookingModalOpen}
+      onClose={() => setBookingModalOpen(false)}
+      provider={provider}
+      prefill={modalPrefill}
+    />
+  </>;
 }

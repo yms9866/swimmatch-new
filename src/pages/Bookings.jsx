@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Link, useLoaderData, useSearchParams } from "react-router";
+import { Link, Navigate, useLoaderData, useSearchParams } from "react-router";
 import BookingCard from "../components/BookingCard.jsx";
 import BookingForm from "../components/BookingForm.jsx";
 import Icon from "../components/Icon.jsx";
 import { useBookings } from "../context/BookingContext.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 
 function todayValue() {
   const date = new Date();
@@ -22,7 +23,7 @@ function formatFullDate(date) {
   });
 }
 
-function BookingDetailsModal({ booking, onClose }) {
+function BookingDetailsModal({ booking, isSuspended, onClose }) {
   useEffect(() => {
     if (!booking) return;
     const onKeyDown = (event) => {
@@ -38,17 +39,24 @@ function BookingDetailsModal({ booking, onClose }) {
 
   if (!booking) return null;
 
-  const statusText = booking.status
-    ? booking.status.charAt(0).toUpperCase() + booking.status.slice(1)
-    : "Pending";
   const tone = String(booking.status).toLowerCase();
+  const statusText =
+    tone === "confirmed" || tone === "accepted"
+      ? "Accepted"
+      : tone === "rejected"
+        ? "Rejected"
+        : booking.status
+          ? booking.status.charAt(0).toUpperCase() + booking.status.slice(1)
+          : "Pending";
 
   const pillColors =
-    tone === "confirmed"
-      ? { background: "var(--chlorine)", color: "var(--deep)" }
-      : tone === "completed" || tone === "cancelled"
-        ? { background: "rgba(255,255,255,0.14)", color: "var(--white)" }
-        : { background: "var(--sun)", color: "var(--deep)" };
+    tone === "confirmed" || tone === "accepted"
+      ? { background: "var(--chlorine)", color: "#04263A" }
+      : tone === "rejected"
+        ? { background: "var(--coral)", color: "#04263A" }
+        : tone === "completed" || tone === "cancelled"
+          ? { background: "rgba(255,255,255,0.14)", color: "#FFFFFF" }
+          : { background: "var(--sun)", color: "#04263A" };
 
   const details = [
     { label: "Lesson", value: booking.service_name || "Swimming session", icon: "waves" },
@@ -91,11 +99,10 @@ function BookingDetailsModal({ booking, onClose }) {
           boxShadow: "0 28px 70px rgba(4, 38, 58, 0.35)",
         }}
       >
-        {/* Top Dark Header */}
         <div
           style={{
-            background: "var(--deep)",
-            color: "var(--white)",
+            background: "#04263A",
+            color: "#FFFFFF",
             padding: "28px 30px 26px",
             position: "relative",
           }}
@@ -111,14 +118,17 @@ function BookingDetailsModal({ booking, onClose }) {
                   fontSize: "11px",
                   fontWeight: 700,
                   marginBottom: "14px",
-                  ...pillColors,
+                  ...(isSuspended
+                    ? { background: "var(--coral)", color: "#04263A" }
+                    : pillColors),
                 }}
               >
-                {tone === "confirmed" ? "✓ " : tone === "pending" ? "◔ " : ""}
-                {statusText}
+                {isSuspended
+                  ? "⚠ Academy Suspended"
+                  : `${tone === "confirmed" || tone === "accepted" ? "✓ " : tone === "pending" ? "◔ " : ""}${statusText}`}
               </span>
               <p className="m" style={{ fontSize: "11px", color: "var(--chlorine)", fontWeight: 700 }}>
-                Booking pass
+                {isSuspended ? "Moderation notice" : "Booking pass"}
               </p>
               <h2 className="d" id="bmodal-title" style={{ marginTop: "6px", fontSize: "clamp(26px, 3vw, 34px)", lineHeight: 1.08 }}>
                 {booking.provider_name}
@@ -136,7 +146,7 @@ function BookingDetailsModal({ booking, onClose }) {
                 borderRadius: "50%",
                 border: "1.5px solid rgba(255, 255, 255, 0.22)",
                 background: "rgba(255, 255, 255, 0.08)",
-                color: "var(--white)",
+                color: "#FFFFFF",
                 display: "grid",
                 placeItems: "center",
                 cursor: "pointer",
@@ -147,78 +157,104 @@ function BookingDetailsModal({ booking, onClose }) {
           </div>
         </div>
 
-        {/* Lane Rope Divider */}
         <div className="rope" aria-hidden="true" />
 
-        {/* Detail Cards Grid */}
-        <div style={{ padding: "24px 30px 28px", display: "flex", flexDirection: "column", gap: "20px" }}>
-          <div
-            style={{
-              display: "grid",
-              gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
-              gap: "12px",
-            }}
-          >
-            {details.map((item) => (
-              <div
-                key={item.label}
-                style={{
-                  gridColumn: item.span2 ? "1 / -1" : "auto",
-                  background: "var(--white)",
-                  borderRadius: "20px",
-                  padding: "14px 18px",
-                  boxShadow: "inset 0 0 0 1px rgba(4, 38, 58, 0.07)",
-                  display: "flex",
-                  alignItems: "flex-start",
-                  gap: "12px",
-                }}
-              >
-                <span
+        {isSuspended ? (
+          <div style={{ padding: "28px 30px 30px", display: "flex", flexDirection: "column", gap: "18px" }}>
+            <div
+              style={{
+                background: "var(--white)",
+                borderRadius: "22px",
+                padding: "20px 22px",
+                boxShadow: "inset 0 0 0 1.5px rgba(244, 108, 79, 0.45)",
+              }}
+            >
+              <h3 className="d" style={{ fontSize: "22px", color: "var(--deep)" }}>
+                This academy has been suspended.
+              </h3>
+              <p style={{ marginTop: "8px", fontSize: "15px", lineHeight: 1.5, color: "var(--slate)" }}>
+                <b>{booking.provider_name}</b> is currently suspended by SwimMatch platform moderation, so booking details and the academy page are unavailable.
+              </p>
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+              <Link to="/search" className="btn">
+                Find another pool <Icon name="arrow" size={18} stroke={2.4} />
+              </Link>
+              <button type="button" className="btn btn-dark" onClick={onClose}>
+                Close
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div style={{ padding: "24px 30px 28px", display: "flex", flexDirection: "column", gap: "20px" }}>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                gap: "12px",
+              }}
+            >
+              {details.map((item) => (
+                <div
+                  key={item.label}
                   style={{
-                    flex: "none",
-                    width: "34px",
-                    height: "34px",
-                    borderRadius: "12px",
-                    background: "var(--sand)",
-                    color: "var(--teal)",
-                    display: "grid",
-                    placeItems: "center",
-                    marginTop: "2px",
+                    gridColumn: item.span2 ? "1 / -1" : "auto",
+                    background: "var(--white)",
+                    borderRadius: "20px",
+                    padding: "14px 18px",
+                    boxShadow: "inset 0 0 0 1px rgba(4, 38, 58, 0.07)",
+                    display: "flex",
+                    alignItems: "flex-start",
+                    gap: "12px",
                   }}
                 >
-                  <Icon name={item.icon} size={17} stroke={2.1} />
-                </span>
-                <div style={{ minWidth: 0 }}>
-                  <p className="m" style={{ fontSize: "10px", fontWeight: 700, color: "var(--slate)" }}>
-                    {item.label}
-                  </p>
-                  <p style={{ marginTop: "4px", fontSize: "15px", fontWeight: 600, color: "var(--deep)", lineHeight: 1.35 }}>
-                    {item.value}
-                  </p>
+                  <span
+                    style={{
+                      flex: "none",
+                      width: "34px",
+                      height: "34px",
+                      borderRadius: "12px",
+                      background: "var(--sand)",
+                      color: "var(--teal)",
+                      display: "grid",
+                      placeItems: "center",
+                      marginTop: "2px",
+                    }}
+                  >
+                    <Icon name={item.icon} size={17} stroke={2.1} />
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <p className="m" style={{ fontSize: "10px", fontWeight: 700, color: "var(--slate)" }}>
+                      {item.label}
+                    </p>
+                    <p style={{ marginTop: "4px", fontSize: "15px", fontWeight: 600, color: "var(--deep)", lineHeight: 1.35 }}>
+                      {item.value}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
 
-          {/* Footer Actions */}
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "space-between",
-              alignItems: "center",
-              gap: "16px",
-              flexWrap: "wrap",
-              paddingTop: "6px",
-            }}
-          >
-            <Link to={`/providers/${booking.provider_id}`} className="link-line">
-              Visit academy page <Icon name="diag" size={16} stroke={2.4} />
-            </Link>
-            <button type="button" className="btn btn-dark" onClick={onClose}>
-              Done
-            </button>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: "16px",
+                flexWrap: "wrap",
+                paddingTop: "6px",
+              }}
+            >
+              <Link to={`/providers/${booking.provider_id}`} className="link-line">
+                Visit academy page <Icon name="diag" size={16} stroke={2.4} />
+              </Link>
+              <button type="button" className="btn btn-dark" onClick={onClose}>
+                Done
+              </button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -227,8 +263,13 @@ function BookingDetailsModal({ booking, onClose }) {
 export default function Bookings() {
   const { bookings: existingBookings, providers } = useLoaderData();
   const { bookings: requestedBookings } = useBookings();
+  const { user, platform } = useAuth();
   const [params, setParams] = useSearchParams();
   const [selectedBooking, setSelectedBooking] = useState(null);
+
+  if (user?.role === "provider") return <Navigate to="/provider-dashboard" replace />;
+  if (user?.role === "admin") return <Navigate to="/admin" replace />;
+
   const formOpen = params.get("create") === "1";
 
   const prefill = {
@@ -241,17 +282,24 @@ export default function Bookings() {
   };
 
   const areas = new Map(
-    providers.map((provider) => [provider.id, [provider.area, provider.city].filter(Boolean).join(", ")])
+    providers.map((provider) => [String(provider.id), [provider.area, provider.city].filter(Boolean).join(", ")])
   );
 
   const all = [
     ...requestedBookings.map((booking) => ({ ...booking, key: `request-${booking.id}` })),
     ...existingBookings.map((booking) => ({ ...booking, key: `existing-${booking.id}` })),
-  ].map((booking) => ({ ...booking, area: areas.get(booking.provider_id) }));
+  ].map((booking) => {
+    const decision = platform?.bookingDecisions?.[String(booking.id)];
+    return {
+      ...booking,
+      status: decision || booking.status,
+      area: areas.get(String(booking.provider_id)),
+    };
+  });
 
   const today = todayValue();
   const isEarlier = (booking) =>
-    ["completed", "cancelled"].includes(String(booking.status).toLowerCase()) ||
+    ["completed", "cancelled", "rejected"].includes(String(booking.status).toLowerCase()) ||
     (booking.date && booking.date < today && String(booking.status).toLowerCase() !== "pending");
   const upcoming = all.filter((booking) => !isEarlier(booking));
   const earlier = all.filter(isEarlier);
@@ -271,6 +319,10 @@ export default function Bookings() {
       },
       { replace: true }
     );
+
+  const selectedBookingSuspended = selectedBooking
+    ? platform?.providerStatuses?.[String(selectedBooking.provider_id)] === "suspended"
+    : false;
 
   return (
     <section className="wrap acct">
@@ -303,7 +355,11 @@ export default function Bookings() {
         {formOpen && <BookingForm key={params.toString()} providers={providers} prefill={prefill} />}
       </div>
 
-      <BookingDetailsModal booking={selectedBooking} onClose={() => setSelectedBooking(null)} />
+      <BookingDetailsModal
+        booking={selectedBooking}
+        isSuspended={selectedBookingSuspended}
+        onClose={() => setSelectedBooking(null)}
+      />
     </section>
   );
 }

@@ -3,17 +3,37 @@ import { NavLink, Link, useLocation, useNavigate } from "react-router";
 import { useProfile } from "../context/ProfileContext.jsx";
 import { useSavedProviders } from "../context/SavedProvidersContext.jsx";
 import { useTheme } from "../context/ThemeContext.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { getAllInstructors, getBookings, getProviderSummaries, getServices } from "../services/providers.js";
 import Icon from "./Icon.jsx";
 import Logo from "./Logo.jsx";
 
-const links = [
-  { to: "/", label: "Home", icon: "home" },
-  { to: "/search", label: "Search", icon: "search" },
-  { to: "/services", label: "Lessons", icon: "waves" },
-  { to: "/instructors", label: "Coaches", icon: "whistle" },
-  { to: "/bookings", label: "Bookings", icon: "calendar" },
-];
+function getLinksForRole(role) {
+  if (role === "provider") {
+    return [
+      { to: "/provider-dashboard", label: "Dashboard", icon: "whistle" },
+      { to: "/", label: "Home", icon: "home" },
+      { to: "/search", label: "Directory", icon: "search" },
+      { to: "/services", label: "Lessons", icon: "waves" },
+      { to: "/instructors", label: "Coaches", icon: "user" },
+    ];
+  }
+  if (role === "admin") {
+    return [
+      { to: "/admin", label: "Moderation", icon: "ring" },
+      { to: "/", label: "Home", icon: "home" },
+      { to: "/search", label: "Directory", icon: "search" },
+      { to: "/instructors", label: "Coaches", icon: "whistle" },
+    ];
+  }
+  return [
+    { to: "/", label: "Home", icon: "home" },
+    { to: "/search", label: "Search", icon: "search" },
+    { to: "/services", label: "Lessons", icon: "waves" },
+    { to: "/instructors", label: "Coaches", icon: "whistle" },
+    { to: "/bookings", label: "Bookings", icon: "calendar" },
+  ];
+}
 
 let countsCache = null;
 async function loadCounts() {
@@ -31,9 +51,10 @@ async function loadCounts() {
   return countsCache;
 }
 
-function MenuSheet({ onClose, savedCount, profileLabel, theme, toggleTheme }) {
+function MenuSheet({ onClose, savedCount, profileLabel, theme, toggleTheme, links, role }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const [counts, setCounts] = useState(countsCache);
   const closeButton = useRef(null);
   const sheet = useRef(null);
@@ -104,10 +125,23 @@ function MenuSheet({ onClose, savedCount, profileLabel, theme, toggleTheme }) {
           <Icon name={theme === "dark" ? "sun" : "moon"} size={20} style={{ color: "var(--chlorine)" }} />
           {theme === "dark" ? "Light mode" : "Dark mode"}
         </button>
-        <NavLink to="/profile" onClick={onClose} className={({ isActive: on }) => `sheet-tile${on ? " active" : ""}`} style={{ gridColumn: "span 2" }}>
+        <NavLink to="/profile" onClick={onClose} className={({ isActive: on }) => `sheet-tile${on ? " active" : ""}`}>
           <Icon name="user" size={20} style={{ color: "var(--chlorine)" }} />{profileLabel}
         </NavLink>
-        <Link to="/bookings?create=1" onClick={onClose} className="btn">Book a lesson <Icon name="arrow" size={20} stroke={2.4} /></Link>
+        <button
+          type="button"
+          className="sheet-tile"
+          style={{ border: 0 }}
+          onClick={() => {
+            onClose();
+            logout();
+          }}
+        >
+          <Icon name="back" size={20} style={{ color: "var(--coral)" }} />Switch role
+        </button>
+        {(!role || role === "customer") && (
+          <Link to="/bookings?create=1" onClick={onClose} className="btn">Book a lesson <Icon name="arrow" size={20} stroke={2.4} /></Link>
+        )}
       </div>
     </div>
   );
@@ -118,10 +152,14 @@ export default function Navbar() {
   const { profile } = profileState;
   const { savedProviders } = useSavedProviders();
   const { theme, toggleTheme } = useTheme();
+  const { user, logout } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef(null);
   const location = useLocation();
-  const profileLabel = profile.name ? profile.name.split(" ")[0] : "Profile";
+
+  const links = getLinksForRole(user?.role);
+  const displayName = user?.name || profile.name;
+  const profileLabel = displayName ? displayName.split(" ")[0] : "Profile";
 
   useEffect(() => {
     setMenuOpen(false);
@@ -188,13 +226,25 @@ export default function Navbar() {
         >
           <Icon name={theme === "dark" ? "sun" : "moon"} size={20} />
         </button>
-        <NavLink to="/saved" aria-label={savedLabel} className={({ isActive }) => `icon-btn${isActive ? " active" : ""}`}>
-          <Icon name="heart" size={20} />
-          {savedProviders.length > 0 && <span className="count-badge" aria-hidden="true">{savedProviders.length}</span>}
-        </NavLink>
+        {(!user || user.role === "customer") && (
+          <NavLink to="/saved" aria-label={savedLabel} className={({ isActive }) => `icon-btn${isActive ? " active" : ""}`}>
+            <Icon name="heart" size={20} />
+            {savedProviders.length > 0 && <span className="count-badge" aria-hidden="true">{savedProviders.length}</span>}
+          </NavLink>
+        )}
         <NavLink to="/profile" className={({ isActive }) => `profile-pill${isActive ? " active" : ""}`}>
-          <span className="av"><Icon name="user" size={18} /></span>{profileLabel}
+          <span className="av"><Icon name="user" size={18} /></span>
+          {profileLabel}
         </NavLink>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={logout}
+          aria-label="Switch role or sign out"
+          title="Switch role or sign out"
+        >
+          <Icon name="back" size={18} />
+        </button>
         <button
           ref={menuButton}
           type="button"
@@ -214,6 +264,8 @@ export default function Navbar() {
           profileLabel={profileLabel}
           theme={theme}
           toggleTheme={toggleTheme}
+          links={links}
+          role={user?.role}
         />
       )}
     </header>

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { useLoaderData, useSearchParams } from "react-router";
+import { Link, useLoaderData, useSearchParams } from "react-router";
 import ProviderCard from "../components/ProviderCard.jsx";
 import Icon from "../components/Icon.jsx";
 import Segmented from "../components/Segmented.jsx";
-import { filterProviders, getAllInstructors, getDistanceKm, matchingPrice } from "../services/providers.js";
+import { filterProviders, getAllInstructors, getDistanceKm, getProviders, matchingPrice, scoreProviderMatch } from "../services/providers.js";
 import { useProfile } from "../context/ProfileContext.jsx";
+import { useAuth } from "../context/AuthContext.jsx";
 import { PHOTOS } from "../lib/media.js";
 import { FILTER_FIELDS } from "../routes/loaders.js";
 
@@ -33,20 +34,62 @@ function readFilters(params, profile = {}) {
 }
 
 export default function Search() {
-  const providers = useLoaderData();
+  const loaderProviders = useLoaderData();
+  const [fallbackProviders, setFallbackProviders] = useState([]);
   const { state } = useProfile();
+  const { user, platform, setProviderStatus } = useAuth();
   const [params, setParams] = useSearchParams();
   const filters = readFilters(params, state.profile);
   const query = params.get("q") || "";
-  const sort = params.get("sort") || "best";
+  const sort = params.get("sort") || "match";
   const visible = Math.max(PAGE, Number(params.get("count")) || PAGE);
+
+  useEffect(() => {
+    if (Array.isArray(loaderProviders) && loaderProviders.length > 0) return;
+    const controller = new AbortController();
+    getProviders(controller.signal)
+      .then((list) => {
+        if (Array.isArray(list)) setFallbackProviders(list);
+      })
+      .catch(() => {});
+    return () => controller.abort();
+  }, [loaderProviders]);
+
+  const rawProviders = Array.isArray(loaderProviders) && loaderProviders.length > 0
+    ? loaderProviders
+    : fallbackProviders;
+
+  const isAdmin = user?.role === "admin";
+  const isProvider = user?.role === "provider";
+  const statuses = platform?.providerStatuses || {};
+  const profiles = platform?.providerProfiles || {};
+  const customServices = platform?.customServices || {};
+
+  const providers = useMemo(
+    () =>
+      rawProviders
+        .filter((p) => isAdmin || statuses[String(p.id)] !== "suspended")
+        .map((p) => {
+          const override = profiles[String(p.id)] || {};
+          return {
+            ...p,
+            name: override.name || p.name,
+            city: override.city || p.city,
+            area: override.area || p.area,
+            description: override.description || p.description,
+            home_visit: override.home_visit ?? p.home_visit,
+            services: [...(p.services || []), ...(customServices[String(p.id)] || [])],
+          };
+        }),
+    [rawProviders, isAdmin, statuses, profiles, customServices]
+  );
 
   const [userCoords, setUserCoords] = useState(null);
   const [locating, setLocating] = useState(false);
   const [instructorsByProvider, setInstructorsByProvider] = useState(() => new Map());
 
   useEffect(() => {
-    if (!filters.gender || instructorsByProvider.size > 0) return;
+    if (instructorsByProvider.size > 0) return;
     const controller = new AbortController();
     getAllInstructors(controller.signal)
       .then((list) => {
@@ -60,7 +103,7 @@ export default function Search() {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [filters.gender, instructorsByProvider.size]);
+  }, [instructorsByProvider.size]);
 
   const results = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -71,6 +114,7 @@ export default function Search() {
     return matches
       .map((provider) => ({
         ...provider,
+        matchInfo: scoreProviderMatch(provider, filters, instructorsByProvider),
         distanceKm: userCoords
           ? getDistanceKm(userCoords.lat, userCoords.lng, provider.location?.latitude, provider.location?.longitude)
           : null,
@@ -78,7 +122,8 @@ export default function Search() {
       .sort((a, b) => {
         if (sort === "price") return matchingPrice(a, filters) - matchingPrice(b, filters);
         if (sort === "distance" && userCoords) return a.distanceKm - b.distanceKm;
-        return b.rating - a.rating;
+        if (sort === "best") return b.rating - a.rating;
+        return b.matchInfo.percent - a.matchInfo.percent || b.rating - a.rating;
       });
   }, [providers, filters.level, filters.type, filters.budget, filters.location, filters.day, filters.where, filters.gender, instructorsByProvider, sort, query, userCoords]);
 
@@ -138,7 +183,15 @@ export default function Search() {
         <img className="corner" src={PHOTOS.aerial.src} alt="" />
         <div className="in">
           <h1 className="d title-xl rise"><span className="chl">{providers.length}</span> places<br />to swim.</h1>
-          <p className="m sub">Across the UAE · sorted by {sort === "price" ? "price" : sort === "distance" ? "closest distance" : "rating"}</p>
+          <p className="m sub">Across the UAE · ranked by {sort === "match" ? "best match %" : sort === "price" ? "price" : sort === "distance" ? "closest distance" : "rating"}</p>
+
+          {(isAdmin || isProvider) && (
+            <div style={{ marginTop: "18px", display: "flex", gap: "12px", alignItems: "center", flexWrap: "wrap" }}>
+              <Link to={isAdmin ? "/admin" : "/provider-dashboard"} className="btn">
+                {isAdmin ? "Open Full Moderation Console" : "Manage Your Academy"} <Icon name="arrow" size={18} stroke={2.4} />
+              </Link>
+            </div>
+          )}
 
           <div className="filter-lane" role="search" aria-label="Search filters">
             <div className="fl-row">
@@ -201,27 +254,66 @@ export default function Search() {
             tone="seg-sun"
             onChange={handleSortChange}
             options={[
-              ["best", "★ Highest rated"],
+              ["match", "Best match"],
+              ["best", "★ Rating"],
               ["price", "Lowest price"],
-              ["distance", locating ? "Locating…" : "Closest distance"],
+              ["distance", locating ? "Locating…" : "Closest"],
             ]}
           />
         </div>
       </div>
       <div className="rope ink" aria-hidden="true" />
       {results.length === 0 && <p className="empty-note">{hasFilters ? "No providers match your search. Try another Emirate, lesson, or filter." : "No providers are available right now."}</p>}
-      {results.slice(0, visible).map((provider, index) => (
-        <div key={provider.id}>
-          <ProviderCard
-            provider={provider}
-            price={matchingPrice(provider, filters)}
-            index={index}
-            topRated={sort === "best" && index === 0 && provider.rating === topRating}
-            gender={filters.gender}
-          />
-          <div className="rope ink" aria-hidden="true" />
-        </div>
-      ))}
+      {results.slice(0, visible).map((provider, index) => {
+        const provStatus = statuses[String(provider.id)] || "approved";
+        return (
+          <div key={provider.id}>
+            {isAdmin && (
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", paddingTop: "14px", gap: "10px", flexWrap: "wrap" }}>
+                <span
+                  className="chip chip-sm"
+                  style={{
+                    background: provStatus === "suspended" ? "var(--coral)" : "var(--chlorine)",
+                    color: "#04263A",
+                    textTransform: "uppercase",
+                  }}
+                >
+                  Status: {provStatus}
+                </span>
+                <div style={{ display: "flex", gap: "8px" }}>
+                  <button
+                    type="button"
+                    className="chip chip-sm"
+                    style={{ border: 0, cursor: "pointer" }}
+                    disabled={provStatus === "approved"}
+                    onClick={() => setProviderStatus(provider.id, "approved")}
+                  >
+                    ✓ Approve
+                  </button>
+                  <button
+                    type="button"
+                    className="chip chip-sm chip-dark"
+                    style={{ border: 0, cursor: "pointer" }}
+                    disabled={provStatus === "suspended"}
+                    onClick={() => setProviderStatus(provider.id, "suspended")}
+                  >
+                    Suspend
+                  </button>
+                </div>
+              </div>
+            )}
+            <ProviderCard
+              provider={provider}
+              price={matchingPrice(provider, filters)}
+              index={index}
+              topRated={index === 0 && provider.rating === topRating}
+              gender={filters.gender}
+              matchInfo={provider.matchInfo}
+            />
+            <div className="rope ink" aria-hidden="true" />
+          </div>
+        );
+      })}
       {visible < results.length && (
         <div className="more">
           <button className="btn" type="button" onClick={() => updateParam("count", String(visible + PAGE))}>

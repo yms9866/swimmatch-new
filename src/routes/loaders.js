@@ -1,7 +1,3 @@
-// Route data loaders and revalidation rules.
-// Moved verbatim from the page files (pages now export only components, so editing a
-// page hot-updates in place instead of reloading the whole site). Behaviour, arguments
-// and returned data are unchanged.
 import {
   getAllInstructors, getAvailability, getBookings, getInstructors, getProvider,
   getProviders, getProviderSummaries, getServices,
@@ -18,7 +14,6 @@ export function shouldRevalidateDirectory({ currentUrl, nextUrl, formMethod, def
 export async function homeLoader({ request }) {
   const [providers, instructors] = await Promise.all([
     getProviders(request.signal),
-    // The coach feature is optional: the page still loads if this request fails.
     getAllInstructors(request.signal).catch((error) => {
       if (error.name === "AbortError") throw error;
       return null;
@@ -49,7 +44,6 @@ export function servicesLoader({ request }) {
 
 async function loadInstructors(signal) {
   const [instructors, providers] = await Promise.all([getAllInstructors(signal), getProviderSummaries(signal)]);
-  // providers is used by the Coaches page's provider filter and city search (Nov 22 original).
   return {
     instructors,
     providers,
@@ -80,7 +74,19 @@ export function bookingsLoader({ request }) {
   return Promise.all([
     getBookings(request.signal),
     getProviders(request.signal),
-  ]).then(([bookings, providers]) => ({ bookings, providers }));
+    getAllInstructors(request.signal).catch(() => []),
+  ]).then(([bookings, providers, instructors]) => {
+    const byProvider = new Map();
+    for (const inst of instructors) {
+      const list = byProvider.get(inst.provider_id) || [];
+      list.push(inst);
+      byProvider.set(inst.provider_id, list);
+    }
+    return {
+      bookings,
+      providers: providers.map((p) => ({ ...p, instructors: byProvider.get(p.id) || [] })),
+    };
+  });
 }
 
 export function shouldRevalidateBookings(args) {
@@ -89,4 +95,24 @@ export function shouldRevalidateBookings(args) {
 
 export function savedLoader({ request }) {
   return getProviders(request.signal);
+}
+
+export function loginLoader({ request }) {
+  return getProviders(request.signal);
+}
+
+export function providerDashboardLoader({ request }) {
+  return Promise.all([
+    getProviders(request.signal),
+    getBookings(request.signal),
+    getAllInstructors(request.signal).catch(() => []),
+  ]).then(([providers, bookings, instructors]) => ({ providers, bookings, instructors }));
+}
+
+export function adminLoader({ request }) {
+  return Promise.all([
+    getProviders(request.signal),
+    getAllInstructors(request.signal).catch(() => []),
+    getServices(request.signal).catch(() => []),
+  ]).then(([providers, instructors, services]) => ({ providers, instructors, services }));
 }

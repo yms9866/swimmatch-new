@@ -38,11 +38,25 @@ export default function BookingCard({
   area,
   onSelect,
 }) {
-  const state = String(status).toLowerCase();
-  const tone = state === "confirmed" ? "confirmed" : state === "completed" || state === "cancelled" ? "done" : "pending";
+  const state = String(status || "pending").toLowerCase();
+  const isAccepted = state === "confirmed" || state === "accepted";
+  const isRejected = state === "rejected";
+  const isDone = isRejected || state === "completed" || state === "cancelled";
+
+  const tone = isAccepted ? "confirmed" : isDone ? "done" : "pending";
   const when = parts(date);
-  const label = status ? status.charAt(0).toUpperCase() + status.slice(1) : "";
-  const placeLine = [instructor_name ? `Coach ${instructor_name}` : "", place, area].filter(Boolean).join(" · ");
+
+  const label = isAccepted
+    ? "Accepted"
+    : isRejected
+      ? "Rejected"
+      : status
+        ? status.charAt(0).toUpperCase() + status.slice(1)
+        : "Pending";
+
+  const placeLine = [instructor_name ? `Coach ${instructor_name}` : "", place, area]
+    .filter(Boolean)
+    .join(" · ");
 
   if (tone === "done") {
     return (
@@ -64,9 +78,28 @@ export default function BookingCard({
                 {provider_name}
               </button>
             </h2>
-            <p className="m">{[service_name, instructor_name ? `Coach ${instructor_name}` : "", time, place].filter(Boolean).join(" · ")}</p>
+            <p className="m">
+              {[service_name, instructor_name ? `Coach ${instructor_name}` : "", time, place]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
           </div>
-          <span className="m status">{label}</span>
+          <div style={{ display: "flex", alignItems: "center", gap: "14px", flexWrap: "wrap" }}>
+            <span
+              className="m status"
+              style={
+                isRejected
+                  ? { background: "var(--coral)", color: "#04263A" }
+                  : undefined
+              }
+            >
+              {isRejected ? "✕ " : ""}
+              {label}
+            </span>
+            <span className="go-l" aria-hidden="true">
+              View details <Icon name="arrow" size={18} stroke={2.4} />
+            </span>
+          </div>
         </div>
       </article>
     );
@@ -90,11 +123,16 @@ export default function BookingCard({
             </h2>
             <p>{service_name}</p>
           </div>
-          <span className="m status">{tone === "confirmed" ? "✓ " : "◔ "}{label}</span>
+          <span className="m status">
+            {tone === "confirmed" ? "✓ " : "◔ "}
+            {label}
+          </span>
         </div>
         <div className="foot-row">
           <span className="m">{placeLine}</span>
-          <span className="go-l" aria-hidden="true">View details <Icon name="arrow" size={18} stroke={2.4} /></span>
+          <span className="go-l" aria-hidden="true">
+            View details <Icon name="arrow" size={18} stroke={2.4} />
+          </span>
         </div>
       </div>
     </article>

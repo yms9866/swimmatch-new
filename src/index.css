@@ -1004,49 +1004,174 @@ html[data-theme="dark"] {
   --out: inset 0 0 0 1.5px rgba(255, 255, 255, 0.25);
 }
 
-html[data-theme="dark"] .nav-link.active,
-html[data-theme="dark"] .icon-btn.active,
-html[data-theme="dark"] .profile-pill.active,
-html[data-theme="dark"] .btn-dark,
-html[data-theme="dark"] .menu-btn {
-  background: var(--chlorine);
-  color: #04263A;
-}
-
-html[data-theme="dark"] .dark-head,
-html[data-theme="dark"] .lane-sec,
-html[data-theme="dark"] .book,
-html[data-theme="dark"] .foot,
-html[data-theme="dark"] .sheet {
-  background: #02111B;
+/* Navbar, active pills & logo */
+html[data-theme="dark"] .logo-t {
   color: #F1F6F9;
 }
 
-html[data-theme="dark"] .dark-head .title-xl,
-html[data-theme="dark"] .lane-head h2,
-html[data-theme="dark"] .book .sel p,
-html[data-theme="dark"] .foot-title {
-  color: #F1F6F9;
-}
-
-html[data-theme="dark"] .hero {
-  color: #FFFFFF;
-}
-
-html[data-theme="dark"] .chip-sun,
-html[data-theme="dark"] .ticket .status {
-  color: #04263A;
-}
-
-html[data-theme="dark"] .btn {
-  color: #04263A;
+html[data-theme="dark"] .logo-t b {
+  color: var(--chlorine);
 }
 
 html[data-theme="dark"] .logo-chip {
   background: #08273B;
 }
 
+html[data-theme="dark"] .nav-link.active,
+html[data-theme="dark"] .icon-btn.active,
+html[data-theme="dark"] .profile-pill.active,
+html[data-theme="dark"] .btn-dark,
+html[data-theme="dark"] .menu-btn,
+html[data-theme="dark"] .seg button[aria-pressed="true"],
+html[data-theme="dark"] .spec button[aria-pressed="true"],
+html[data-theme="dark"] .seg3 button[aria-pressed="true"] {
+  background: var(--chlorine);
+  color: #04263A;
+}
+
+/* Dark-ground banners, hero, lanes, photo cards & footer: keep crisp #FFFFFF text */
+html[data-theme="dark"] .hero,
+html[data-theme="dark"] .dark-head,
+html[data-theme="dark"] .lane-sec,
+html[data-theme="dark"] .cat-grp,
+html[data-theme="dark"] .feat,
+html[data-theme="dark"] .book,
+html[data-theme="dark"] .foot,
+html[data-theme="dark"] .sheet,
+html[data-theme="dark"] .empty-lane,
+html[data-theme="dark"] .ct-competitive,
+html[data-theme="dark"] .ct-big {
+  background: #02111B;
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .hero-title,
+html[data-theme="dark"] .hero-sub,
+html[data-theme="dark"] .dark-head .title-xl,
+html[data-theme="dark"] .lane-head h2,
+html[data-theme="dark"] .stops h3,
+html[data-theme="dark"] .cat-beg,
+html[data-theme="dark"] .cat-beg h3,
+html[data-theme="dark"] .cat-grp h3,
+html[data-theme="dark"] .feat h3,
+html[data-theme="dark"] .price-big .d,
+html[data-theme="dark"] .book .sel p,
+html[data-theme="dark"] .dk-field select,
+html[data-theme="dark"] .dk-seg button,
+html[data-theme="dark"] .foot-title,
+html[data-theme="dark"] .deck-photo,
+html[data-theme="dark"] .deck-photo .yrs small,
+html[data-theme="dark"] .deck-teal,
+html[data-theme="dark"] .deck-teal .yrs small,
+html[data-theme="dark"] .ticket.confirmed,
+html[data-theme="dark"] .ticket.confirmed h2,
+html[data-theme="dark"] .empty-lane h2,
+html[data-theme="dark"] .ct-big h2,
+html[data-theme="dark"] .ct-big .yr small {
+  color: #FFFFFF;
+}
+
+html[data-theme="dark"] .cat-beg,
+html[data-theme="dark"] .deck-teal {
+  background: #0B6E74;
+}
+
+html[data-theme="dark"] .cat-beg .go {
+  background: #FFFFFF;
+  color: #04263A;
+}
+
+/* Bright accent surfaces (coral, sun, chlorine): keep dark navy #04263A ink */
+html[data-theme="dark"] .btn,
+html[data-theme="dark"] .chip-sun,
+html[data-theme="dark"] .cat-priv,
+html[data-theme="dark"] .cat-priv h3,
+html[data-theme="dark"] .cat-priv p.s,
+html[data-theme="dark"] .review,
+html[data-theme="dark"] .review blockquote,
+html[data-theme="dark"] .review figcaption,
+html[data-theme="dark"] .ticket .stub,
+html[data-theme="dark"] .ticket .status,
+html[data-theme="dark"] .ct-children,
+html[data-theme="dark"] .ct-beginner,
+html[data-theme="dark"] .ct-technique,
+html[data-theme="dark"] .res-img .tag,
+html[data-theme="dark"] .success-message,
+html[data-theme="dark"] .toggles button[aria-pressed="true"],
+html[data-theme="dark"] .dk-seg button[aria-pressed="true"],
+html[data-theme="dark"] .ct-big .chips span:nth-child(2),
+html[data-theme="dark"] .ct-big .ct-book,
+html[data-theme="dark"] .ct-competitive .ct-book {
+  color: #04263A;
+}
+
+/* Floating photo chips & overlays */
+html[data-theme="dark"] .hero-chip,
+html[data-theme="dark"] .feat .badges .m,
+html[data-theme="dark"] .cat-priv .frame .m,
+html[data-theme="dark"] .collage .m,
+html[data-theme="dark"] .save-round {
+  background: rgba(8, 39, 59, 0.92);
+  color: #F1F6F9;
+}
+
+html[data-theme="dark"] .save-round[aria-pressed="true"] {
+  color: var(--coral);
+}
+
+/* Subtle dot dividers & ropes */
+html[data-theme="dark"] .rope.ink,
+html[data-theme="dark"] .leader {
+  background-image: radial-gradient(circle, rgba(255, 255, 255, 0.22) 0 2px, transparent 2.5px);
+}
+
 html[data-theme="dark"] select option {
   background: #08273B;
   color: #F1F6F9;
+}
+
+/* Form inputs */
+.booking-form .field input,
+.booking-form .field select,
+.booking-form .field textarea {
+  background: var(--sand);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+}
+
+.booking-form .field input:focus,
+.booking-form .field select:focus,
+.booking-form .field textarea:focus {
+  background: var(--white);
+  border-color: var(--teal);
+  outline: none;
+}
+/* Confirmed & completed booking tickets in dark mode */
+html[data-theme="dark"] .ticket.confirmed {
+  background: #02111B;
+  color: #FFFFFF;
+  box-shadow: inset 0 0 0 1px rgba(62, 230, 212, 0.28);
+}
+
+html[data-theme="dark"] .ticket.confirmed .stub {
+  background: var(--chlorine);
+  color: #04263A;
+}
+
+html[data-theme="dark"] .ticket.confirmed .main .top p {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+html[data-theme="dark"] .ticket.confirmed .foot-row .m {
+  color: rgba(255, 255, 255, 0.65);
+}
+
+html[data-theme="dark"] .ticket.done {
+  background: rgba(8, 39, 59, 0.45);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+}
+
+html[data-theme="dark"] .ticket.done .status {
+  background: rgba(255, 255, 255, 0.1);
+  color: var(--slate);
 }
